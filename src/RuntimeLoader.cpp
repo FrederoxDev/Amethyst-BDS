@@ -9,8 +9,6 @@
 
 static const char* TARGET_EXE = "bedrock_server.exe";
 
-// todo: fix to read from launcher config
-static const char* DLL_TO_INJECT = "C:\\Users\\blake\\AppData\\Local\\Packages\\Microsoft.MinecraftUWP_8wekyb3d8bbwe\\LocalState\\games\\com.mojang\\amethyst\\mods\\Amethyst-Runtime@0.0.0-dev\\Amethyst-Runtime.dll";
 static const char* REMOTE_INIT_NAME = "ServerInit";
 
 struct RemoteArgs {
@@ -84,6 +82,9 @@ static bool inject_via_loadlibrary(HANDLE hProcess, const std::string& absDll, u
     // wait for module to appear in remote module list and return base
     size_t pos = absDll.find_last_of("\\/");
     const char* mname = (pos == std::string::npos) ? absDll.c_str() : absDll.c_str() + pos + 1;
+
+    std::cout << "Injected, now locating remote module base for " << mname << "\n";
+
     uintptr_t base = find_remote_module_base(GetProcessId(hProcess), mname);
     VirtualFreeEx(hProcess, remoteStr, 0, MEM_RELEASE);
     if (!base) std::cerr << "Injected but remote module not found in snapshot\n";
@@ -124,12 +125,11 @@ int main() {
         std::cerr << std::format("{} is not a valid runtime name, no versioning found!", runtimeName) << std::endl;
     }
 
-    std::string runtimeDll = std::format("amethyst/mods/{}/{}.dll", runtimeName, dllName);
-    // std::string absDll = fullpath(runtimeDll.c_str());
-    std::string absDll = fullpath(DLL_TO_INJECT);
+    std::string runtimeDll = std::format("amethyst/mods/{}/win-server/{}.dll", runtimeName, dllName);
+    std::string absDll = fullpath(runtimeDll.c_str());
 
     // std::string absDll = fullpath(DLL_TO_INJECT);
-    std::cout << "[Amethyst-Loader] Injecting (Hardcoded path): " << absDll << "\n";
+    std::cout << "[Amethyst-Loader] Injecting: " << absDll << "\n";
 
     SetHandleInformation(GetStdHandle(STD_OUTPUT_HANDLE), HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
     SetHandleInformation(GetStdHandle(STD_ERROR_HANDLE),  HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
