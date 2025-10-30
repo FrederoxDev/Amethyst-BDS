@@ -3,6 +3,9 @@
 #include <tlhelp32.h>
 #include <string>
 #include <iostream>
+#include <fstream>
+#include <Json.hpp>
+#include <format>
 
 static const char* TARGET_EXE = "bedrock_server.exe";
 
@@ -89,8 +92,44 @@ static bool inject_via_loadlibrary(HANDLE hProcess, const std::string& absDll, u
 }
 
 int main() {
+    std::ifstream launcherFile = std::ifstream("amethyst/launcher_config.json");
+    if (!launcherFile.is_open()) {
+        std::cerr << "[Amethyst-Loader] Could not open amethyst/launcher_config.json\n";
+        return 1;
+    }
+
+    nlohmann::json launcherConfig;
+    try {
+        launcherFile >> launcherConfig;
+    } catch (const std::exception& e) {
+        std::cerr << "[Amethyst-Loader] Failed to parse amethyst/launcher_config.json: " << e.what() << "\n";
+        return 1;
+    }
+
+    std::string runtimeName;
+
+    if (launcherConfig.contains("runtime")) {
+        runtimeName = launcherConfig["runtime"];
+    } else {
+        std::cerr << "Key 'runtime' not found in the JSON file." << std::endl;
+        return -1;
+    }
+
+    std::size_t pos = runtimeName.find('@');
+    std::string dllName;
+
+    if (pos != std::string::npos) {
+        dllName = runtimeName.substr(0, pos);
+    } else {
+        std::cerr << std::format("{} is not a valid runtime name, no versioning found!", runtimeName) << std::endl;
+    }
+
+    std::string runtimeDll = std::format("amethyst/mods/{}/{}.dll", runtimeName, dllName);
+    // std::string absDll = fullpath(runtimeDll.c_str());
     std::string absDll = fullpath(DLL_TO_INJECT);
-    std::cout << "[Amethyst-Loader] Injecting: " << absDll << "\n";
+
+    // std::string absDll = fullpath(DLL_TO_INJECT);
+    std::cout << "[Amethyst-Loader] Injecting (Hardcoded path): " << absDll << "\n";
 
     SetHandleInformation(GetStdHandle(STD_OUTPUT_HANDLE), HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
     SetHandleInformation(GetStdHandle(STD_ERROR_HANDLE),  HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
